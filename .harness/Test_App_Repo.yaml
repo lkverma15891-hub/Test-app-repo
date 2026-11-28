@@ -1,36 +1,79 @@
 pipeline:
-  id: test_app_java_delivery_pipeline
   name: Test App Java Delivery
-  description: Entry point for the Java application that invokes the Application Delivery Orchestrator on code changes.
+  identifier: Test_App_Repo
+  description: Entry point for the Java application that invokes Application Delivery Orchestrator (orc) via API.
+  projectIdentifier: Demo_project
+  orgIdentifier: default
   tags:
     ai_generated: ""
     entrypoint: test-app-repo
     managed-by: pipeline-orchestrator
-  inputs:
-    scm_connector:
-      type: connector
-      required: true
-      description: GitHub connector for the application repository.
-    repo_name:
-      type: string
-      required: true
-      default: Test-app-repo
-      description: Application repository name.
-    app_branch:
-      type: string
-      required: true
-      description: Application branch to build.
-  clone:
-    enabled: true
-    connector: ${{ inputs.scm_connector }}
-    repo: ${{ inputs.repo_name }}
-    ref:
-      type: branch
-      name: ${{ inputs.app_branch }}
+  properties:
+    ci:
+      codebase:
+        connectorRef: Demo_code
+        repoName: Test-app-repo
+        build: <+input>
   stages:
-  - id: application_delivery_orchestrator
-    name: Application Delivery Orchestrator
-    description: Calls the centralized delivery orchestrator.
-    chain:
-      uses: app_delivery_orchestrator
- 
+    - stage:
+        name: Invoke Delivery Orchestrator
+        identifier: invoke_delivery_orchestrator
+        type: Custom
+        spec:
+          execution:
+            steps:
+              - step:
+                  type: Run
+                  name: Trigger and Poll orc
+                  identifier: trigger_and_poll_orc
+                  spec:
+                    shell: Bash
+                    command: |
+                      set -euo pipefail
+
+                      ACCOUNT_ID="lA3BWJEsQnSQvFkODhVy0g"
+                      ORG_ID="default"
+                      PROJECT_ID="Demo_project"
+                      TARGET_PIPELINE_ID="orc"
+                      APP_BRANCH="<+codebase.branch>"
+                      API_KEY="<+secrets.getValue(\"Git_Secert\")>"
+
+                      EXEC_URL="https://app.harness.io/gateway/pipeline/api/pipeline/execute/${TARGET_PIPELINE_ID}?accountIdentifier=${ACCOUNT_ID}&orgIdentifier=${ORG_ID}&projectIdentifier=${PROJECT_ID}"
+
+                      START_RESP=$(curl -sS -f -X POST "$EXEC_URL" \
+                        -H "x-api-key: ${API_KEY}" \
+                        -H "Content-Type: application/yaml" \
+                        -d "pipeline:
+                        variables:
+                          - name: app_branch
+                            value: ${APP_BRANCH}")
+
+                      EXEC_ID=$(echo "$START_RESP" | jq -r '.data.planExecutionId // empty')
+                      if [ -z "$EXEC_ID" ]; then
+                        echo "Failed to start orc: $START_RESP"
+                        exit 1
+                      fi
+                      echo "Started orc. Execution ID: $EXEC_ID"
+
+                      STATUS_URL="https://app.harness.io/gateway/pipeline/api/pipelines/execution/v2/${EXEC_ID}?accountIdentifier=${ACCOUNT_ID}&orgIdentifier=${ORG_ID}&projectIdentifier=${PROJECT_ID}"
+
+                      while true; do
+                        STATUS_RESP=$(curl -sS -f -X GET "$STATUS_URL" \
+                          -H "x-api-key: ${API_KEY}")
+                        CURR_STATUS=$(echo "$STATUS_RESP" | jq -r '.data.planExecution.status // .data.status // "UNKNOWN"')
+                        echo "orc status: $CURR_STATUS"
+
+                        case "$CURR_STATUS" in
+                          SUCCESS)
+                            echo "orc passed."
+                            exit 0
+                            ;;
+                          FAILED|ABORTED|EXPIRED|ERROR)
+                            echo "orc failed with status: $CURR_STATUS"
+                            exit 1
+                            ;;
+                          *)
+                            sleep 15
+                            ;;
+                        esac
+                      done
