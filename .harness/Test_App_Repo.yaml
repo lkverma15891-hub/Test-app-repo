@@ -1,44 +1,36 @@
 pipeline:
-  name: Test_App_Repo
-  identifier: Test_App_Repo
-  projectIdentifier: Demo_project
-  orgIdentifier: default
-  tags: {}
-  properties:
-    ci:
-      codebase:
-        connectorRef: Demo_code
-        repoName: Test-app-repo
-        build: <+input>
+  id: test_app_java_delivery_pipeline
+  name: Test App Java Delivery
+  description: Entry point for the Java application that invokes the Application Delivery Orchestrator on code changes.
+  tags:
+    ai_generated: ""
+    entrypoint: test-app-repo
+    managed-by: pipeline-orchestrator
+  inputs:
+    scm_connector:
+      type: connector
+      required: true
+      description: GitHub connector for the application repository.
+    repo_name:
+      type: string
+      required: true
+      default: Test-app-repo
+      description: Application repository name.
+    app_branch:
+      type: string
+      required: true
+      description: Application branch to build.
+  clone:
+    enabled: true
+    connector: ${{ inputs.scm_connector }}
+    repo: ${{ inputs.repo_name }}
+    ref:
+      type: branch
+      name: ${{ inputs.app_branch }}
   stages:
-    - stage:
-        name: Test_Repo
-        identifier: Test_Repo
-        description: ""
-        type: CI
-        spec:
-          cloneCodebase: true
-          caching:
-            enabled: true
-            override: true
-          buildIntelligence:
-            enabled: true
-          platform:
-            os: Linux
-            arch: Amd64
-          runtime:
-            type: Cloud
-            spec: {}
-          execution:
-            steps:
-              - step:
-                  type: GitClone
-                  name: GitClone_1
-                  identifier: GitClone_1
-                  spec:
-                    connectorRef: Demo_code
-                    repoName: Test-app-repo
-                    build:
-                      type: branch
-                      spec:
-                        branch: main
+  - id: application_delivery_orchestrator
+    name: Application Delivery Orchestrator
+    description: Calls the centralized delivery orchestrator.
+    chain:
+      uses: app_delivery_orchestrator
+ 
