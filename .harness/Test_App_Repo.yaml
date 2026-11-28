@@ -1,0 +1,44 @@
+pipeline:
+  name: Test_App_Repo
+  identifier: Test_App_Repo
+  projectIdentifier: Demo_project
+  orgIdentifier: default
+  tags: {}
+  properties:
+    ci:
+      codebase:
+        connectorRef: Demo_code
+        repoName: Test-app-repo
+        build: <+input>
+  stages:
+    - stage:
+        name: Test_Repo
+        identifier: Test_Repo
+        description: ""
+        type: CI
+        spec:
+          cloneCodebase: true
+          caching:
+            enabled: true
+            override: true
+          buildIntelligence:
+            enabled: true
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: GitClone
+                  name: GitClone_1
+                  identifier: GitClone_1
+                  spec:
+                    connectorRef: Demo_code
+                    repoName: Test-app-repo
+                    build:
+                      type: branch
+                      spec:
+                        branch: main
