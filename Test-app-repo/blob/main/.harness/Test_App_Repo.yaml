@@ -1,0 +1,7 @@
+inputSet:
+  name: newinput
+  identifier: newinput
+  orgIdentifier: default
+  projectIdentifier: Demo_project
+  pipeline:
+    identifier: Test_App_Repo
