@@ -1,5 +1,3 @@
-########
-
 pipeline:
   name: Test App Java Delivery
   identifier: Test_App_Repo
@@ -20,8 +18,15 @@ pipeline:
     - stage:
         name: Invoke Delivery Orchestrator
         identifier: invoke_delivery_orchestrator
-        type: Custom
+        type: CI
         spec:
+          cloneCodebase: false
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
           execution:
             steps:
               - step:
