@@ -84,7 +84,11 @@ pipeline:
 
                       STATUS_URL="https://app.harness.io/gateway/pipeline/api/pipelines/execution/v2/${EXEC_ID}?accountIdentifier=${ACCOUNT_ID}&orgIdentifier=${ORG_ID}&projectIdentifier=${PROJECT_ID}"
 
-                      while true; do
+                      ATTEMPTS=0
+                      MAX_ATTEMPTS=60
+
+                      while [ "$ATTEMPTS" -lt "$MAX_ATTEMPTS" ]; do
+                        ATTEMPTS=$((ATTEMPTS + 1))
                         POLL_RAW=$(curl -sS -X GET "$STATUS_URL" \
                           -H "x-api-key: ${API_KEY}" \
                           -w "\n%{http_code}")
@@ -103,8 +107,12 @@ pipeline:
                           continue
                         fi
 
-                        CURR_STATUS=$(echo "$STATUS_RESP" | jq -r '.data.planExecution.status // .data.status // "UNKNOWN"')
-                        echo "orc status: $CURR_STATUS"
+                        CURR_STATUS=$(echo "$STATUS_RESP" | jq -r '.data.pipelineExecutionSummary.status // .data.planExecution.status // .data.status // "UNKNOWN"')
+                        echo "orc status ($ATTEMPTS/$MAX_ATTEMPTS): $CURR_STATUS"
+
+                        if [ "$CURR_STATUS" = "UNKNOWN" ]; then
+                          echo "Raw status payload snippet: $(echo "$STATUS_RESP" | head -c 300)"
+                        fi
 
                         case "$CURR_STATUS" in
                           SUCCESS)
@@ -120,3 +128,6 @@ pipeline:
                             ;;
                         esac
                       done
+
+                      echo "Timed out waiting for orc completion."
+                      exit 1
