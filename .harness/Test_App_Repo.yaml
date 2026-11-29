@@ -4,8 +4,8 @@ pipeline:
   description: Entry point for the Java application that invokes Application Delivery Orchestrator (orc) via API.
   projectIdentifier: Demo_project
   orgIdentifier: default
-  tags:
-    ai_generated: ""
+  # tags:
+  #   # ai_generated: ""
     entrypoint: test-app-repo
     managed-by: pipeline-orchestrator
   stages:
