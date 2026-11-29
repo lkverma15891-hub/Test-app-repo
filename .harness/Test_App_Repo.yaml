@@ -5,8 +5,15 @@ pipeline:
   projectIdentifier: Demo_project
   orgIdentifier: default
   tags:
+    ai_generated: ""
     entrypoint: test-app-repo
     managed-by: pipeline-orchestrator
+  properties:
+    ci:
+      codebase:
+        connectorRef: Demo_code
+        repoName: Test-app-repo
+        build: <+input>
   stages:
     - stage:
         name: Invoke Delivery Orchestrator
@@ -68,9 +75,9 @@ pipeline:
                         exit 1
                       fi
 
-                      EXEC_ID=$(echo "$START_RESP" | jq -r '.data.planExecutionId // empty')
+                      EXEC_ID=$(echo "$START_RESP" | jq -r '.data.planExecution.uuid // .data.planExecutionId // empty')
                       if [ -z "${EXEC_ID:-}" ] || [ "$EXEC_ID" = "null" ]; then
-                        echo "Failed to parse planExecutionId: ${START_RESP}"
+                        echo "Failed to parse execution uuid: ${START_RESP}"
                         exit 1
                       fi
                       echo "Started orc. Execution ID: $EXEC_ID"
