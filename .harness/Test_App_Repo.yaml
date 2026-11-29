@@ -44,21 +44,21 @@ pipeline:
                       TARGET_PIPELINE_ID="orc"
 
                       RAW_BRANCH="<+codebase.branch>"
-                      if [ -z "$RAW_BRANCH" ] || [ "$RAW_BRANCH" = "null" ]; then
+                      if [ -z "${RAW_BRANCH:-}" ] || [ "$RAW_BRANCH" = "null" ]; then
                         APP_BRANCH="main"
                       else
                         APP_BRANCH="$RAW_BRANCH"
                       fi
 
                       API_KEY="<+secrets.getValue("account.Git_Token")>"
-                      if [ -z "$API_KEY" ] || [ "$API_KEY" = "null" ]; then
+                      if [ -z "${API_KEY:-}" ] || [ "$API_KEY" = "null" ]; then
                         echo "ERROR: account.Git_Token resolved to empty or null."
                         exit 1
                       fi
 
                       EXEC_URL="https://app.harness.io/gateway/pipeline/api/pipeline/execute/${TARGET_PIPELINE_ID}?accountIdentifier=${ACCOUNT_ID}&orgIdentifier=${ORG_ID}&projectIdentifier=${PROJECT_ID}"
 
-                      START_RESP=$(curl -sS -X POST "$EXEC_URL" \
+                      START_RAW=$(curl -sS -X POST "$EXEC_URL" \
                         -H "x-api-key: ${API_KEY}" \
                         -H "Content-Type: application/yaml" \
                         -w "\n%{http_code}" \
@@ -67,17 +67,17 @@ pipeline:
                           - name: app_branch
                             value: ${APP_BRANCH}")
 
-                      HTTP_CODE=$(echo "$START_RESP" | tail -n1)
-                      RESP_BODY=$(echo "$START_RESP" | sed '$d')
+                      START_CODE=$(echo "$START_RAW" | tail -n1)
+                      START_RESP=$(echo "$START_RAW" | sed '$d')
 
-                      if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-                        echo "Failed to start orc. HTTP ${HTTP_CODE}: ${RESP_BODY}"
+                      if [ "$START_CODE" -lt 200 ] || [ "$START_CODE" -ge 300 ]; then
+                        echo "Failed to start orc. HTTP ${START_CODE}: ${START_RESP}"
                         exit 1
                       fi
 
-                      EXEC_ID=$(echo "$RESP_BODY" | jq -r '.data.planExecutionId // empty')
-                      if [ -z "$EXEC_ID" ]; then
-                        echo "Failed to parse planExecutionId from response: ${RESP_BODY}"
+                      EXEC_ID=$(echo "$START_RESP" | jq -r '.data.planExecutionId // empty')
+                      if [ -z "${EXEC_ID:-}" ] || [ "$EXEC_ID" = "null" ]; then
+                        echo "Failed to parse planExecutionId: ${START_RESP}"
                         exit 1
                       fi
                       echo "Started orc. Execution ID: $EXEC_ID"
@@ -85,8 +85,24 @@ pipeline:
                       STATUS_URL="https://app.harness.io/gateway/pipeline/api/pipelines/execution/v2/${EXEC_ID}?accountIdentifier=${ACCOUNT_ID}&orgIdentifier=${ORG_ID}&projectIdentifier=${PROJECT_ID}"
 
                       while true; do
-                        STATUS_RESP=$(curl -sS -f -X GET "$STATUS_URL" \
-                          -H "x-api-key: ${API_KEY}")
+                        POLL_RAW=$(curl -sS -X GET "$STATUS_URL" \
+                          -H "x-api-key: ${API_KEY}" \
+                          -w "\n%{http_code}")
+
+                        POLL_CODE=$(echo "$POLL_RAW" | tail -n1)
+                        STATUS_RESP=$(echo "$POLL_RAW" | sed '$d')
+
+                        if [ "$POLL_CODE" -eq 401 ] || [ "$POLL_CODE" -eq 403 ]; then
+                          echo "Auth error (${POLL_CODE}) while polling status: ${STATUS_RESP}"
+                          exit 1
+                        fi
+
+                        if [ "$POLL_CODE" -lt 200 ] || [ "$POLL_CODE" -ge 300 ]; then
+                          echo "Unexpected HTTP ${POLL_CODE} while polling status: ${STATUS_RESP}"
+                          sleep 15
+                          continue
+                        fi
+
                         CURR_STATUS=$(echo "$STATUS_RESP" | jq -r '.data.planExecution.status // .data.status // "UNKNOWN"')
                         echo "orc status: $CURR_STATUS"
 
