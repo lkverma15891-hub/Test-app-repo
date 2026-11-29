@@ -42,22 +42,42 @@ pipeline:
                       ORG_ID="default"
                       PROJECT_ID="Demo_project"
                       TARGET_PIPELINE_ID="orc"
-                      APP_BRANCH="<+codebase.branch>"
-                      API_KEY="<+secrets.getValue(\"Git_Secert\")>"
+
+                      RAW_BRANCH="<+codebase.branch>"
+                      if [ -z "$RAW_BRANCH" ] || [ "$RAW_BRANCH" = "null" ]; then
+                        APP_BRANCH="main"
+                      else
+                        APP_BRANCH="$RAW_BRANCH"
+                      fi
+
+                      API_KEY="<+secrets.getValue("account.Git_Token")>"
+                      if [ -z "$API_KEY" ] || [ "$API_KEY" = "null" ]; then
+                        echo "ERROR: account.Git_Token resolved to empty or null."
+                        exit 1
+                      fi
 
                       EXEC_URL="https://app.harness.io/gateway/pipeline/api/pipeline/execute/${TARGET_PIPELINE_ID}?accountIdentifier=${ACCOUNT_ID}&orgIdentifier=${ORG_ID}&projectIdentifier=${PROJECT_ID}"
 
-                      START_RESP=$(curl -sS -f -X POST "$EXEC_URL" \
+                      START_RESP=$(curl -sS -X POST "$EXEC_URL" \
                         -H "x-api-key: ${API_KEY}" \
                         -H "Content-Type: application/yaml" \
+                        -w "\n%{http_code}" \
                         -d "pipeline:
                         variables:
                           - name: app_branch
                             value: ${APP_BRANCH}")
 
-                      EXEC_ID=$(echo "$START_RESP" | jq -r '.data.planExecutionId // empty')
+                      HTTP_CODE=$(echo "$START_RESP" | tail -n1)
+                      RESP_BODY=$(echo "$START_RESP" | sed '$d')
+
+                      if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+                        echo "Failed to start orc. HTTP ${HTTP_CODE}: ${RESP_BODY}"
+                        exit 1
+                      fi
+
+                      EXEC_ID=$(echo "$RESP_BODY" | jq -r '.data.planExecutionId // empty')
                       if [ -z "$EXEC_ID" ]; then
-                        echo "Failed to start orc: $START_RESP"
+                        echo "Failed to parse planExecutionId from response: ${RESP_BODY}"
                         exit 1
                       fi
                       echo "Started orc. Execution ID: $EXEC_ID"
