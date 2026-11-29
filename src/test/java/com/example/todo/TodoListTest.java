@@ -35,10 +35,10 @@ class TodoListTest {
         assertEquals(List.of("Second"), tasks.getTasks());
     }
 
-//     @Test
-//     void rejectsTaskNumbersOutsideTheCurrentList() {
-//         TodoList tasks = new TodoList();
+    @Test
+    void rejectsTaskNumbersOutsideTheCurrentList() {
+        TodoList tasks = new TodoList();
 
-//         assertThrows(IllegalArgumentException.class, () -> tasks.removeTask(1));
-//     }
-// }
+        assertThrows(IllegalArgumentException.class, () -> tasks.removeTask(1));
+    }
+}
