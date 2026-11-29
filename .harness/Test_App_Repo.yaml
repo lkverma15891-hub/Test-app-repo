@@ -8,12 +8,6 @@ pipeline:
     ai_generated: ""
     entrypoint: test-app-repo
     managed-by: pipeline-orchestrator
-  properties:
-    ci:
-      codebase:
-        connectorRef: Demo_code
-        repoName: Test-app-repo
-        build: <+input>
   stages:
     - stage:
         name: Invoke Delivery Orchestrator
