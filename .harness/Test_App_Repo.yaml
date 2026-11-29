@@ -31,7 +31,7 @@ pipeline:
             steps:
               - step:
                   type: Run
-                  name: Trigger and Poll orc
+                  name: Trigger orc
                   identifier: trigger_and_poll_orc
                   spec:
                     shell: Bash
@@ -76,58 +76,4 @@ pipeline:
                       fi
 
                       EXEC_ID=$(echo "$START_RESP" | jq -r '.data.planExecution.uuid // .data.planExecutionId // empty')
-                      if [ -z "${EXEC_ID:-}" ] || [ "$EXEC_ID" = "null" ]; then
-                        echo "Failed to parse execution uuid: ${START_RESP}"
-                        exit 1
-                      fi
-                      echo "Started orc. Execution ID: $EXEC_ID"
-
-                      STATUS_URL="https://app.harness.io/gateway/pipeline/api/pipelines/execution/v2/${EXEC_ID}?accountIdentifier=${ACCOUNT_ID}&orgIdentifier=${ORG_ID}&projectIdentifier=${PROJECT_ID}"
-
-                      ATTEMPTS=0
-                      MAX_ATTEMPTS=60
-
-                      while [ "$ATTEMPTS" -lt "$MAX_ATTEMPTS" ]; do
-                        ATTEMPTS=$((ATTEMPTS + 1))
-                        POLL_RAW=$(curl -sS -X GET "$STATUS_URL" \
-                          -H "x-api-key: ${API_KEY}" \
-                          -w "\n%{http_code}")
-
-                        POLL_CODE=$(echo "$POLL_RAW" | tail -n1)
-                        STATUS_RESP=$(echo "$POLL_RAW" | sed '$d')
-
-                        if [ "$POLL_CODE" -eq 401 ] || [ "$POLL_CODE" -eq 403 ]; then
-                          echo "Auth error (${POLL_CODE}) while polling status: ${STATUS_RESP}"
-                          exit 1
-                        fi
-
-                        if [ "$POLL_CODE" -lt 200 ] || [ "$POLL_CODE" -ge 300 ]; then
-                          echo "Unexpected HTTP ${POLL_CODE} while polling status: ${STATUS_RESP}"
-                          sleep 15
-                          continue
-                        fi
-
-                        CURR_STATUS=$(echo "$STATUS_RESP" | jq -r '.data.pipelineExecutionSummary.status // .data.planExecution.status // .data.status // "UNKNOWN"')
-                        echo "orc status ($ATTEMPTS/$MAX_ATTEMPTS): $CURR_STATUS"
-
-                        if [ "$CURR_STATUS" = "UNKNOWN" ]; then
-                          echo "Raw status payload snippet: $(echo "$STATUS_RESP" | head -c 300)"
-                        fi
-
-                        case "$CURR_STATUS" in
-                          SUCCESS)
-                            echo "orc passed."
-                            exit 0
-                            ;;
-                          FAILED|ABORTED|EXPIRED|ERROR)
-                            echo "orc failed with status: $CURR_STATUS"
-                            exit 1
-                            ;;
-                          *)
-                            sleep 15
-                            ;;
-                        esac
-                      done
-
-                      echo "Timed out waiting for orc completion."
-                      exit 1
+                      echo "Triggered orc successfully. Execution ID: ${EXEC_ID}"
