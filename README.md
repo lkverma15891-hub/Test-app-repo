@@ -1,4 +1,4 @@
-# Test App Repository
+# Test App Repository#
 
 This repository contains a small Java console To-Do application and the Harness
 root pipeline `test_app_java_delivery_pipeline`, which directly invokes the
